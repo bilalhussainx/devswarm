@@ -1,0 +1,212 @@
+// Prisma schema for NextAuth.js + DevSwarm
+// Tables use snake_case via @@map to match the SQLAlchemy backend models.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── NextAuth tables ──────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(uuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+
+  accounts     Account[]
+  sessions     Session[]
+  repositories Repository[]
+  tasks        AgentTask[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@id([identifier])
+  @@map("verification_tokens")
+}
+
+// ── DevSwarm custom tables ───────────────────────────────────────────────────
+
+model Repository {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  owner           String
+  name            String
+  fullName        String    @map("full_name")
+  defaultBranch   String    @default("main") @map("default_branch")
+  isPrivate       Boolean   @default(false) @map("is_private")
+  description     String?   @db.Text
+  language        String?
+  lastIngestedAt  DateTime? @map("last_ingested_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  // Watch config (daemon)
+  watchCi                Boolean   @default(false) @map("watch_ci")
+  watchIssues            Boolean   @default(false) @map("watch_issues")
+  watchPrs               Boolean   @default(false) @map("watch_prs")
+  triggerLabels          Json?     @map("trigger_labels")
+  autoApprove            Boolean   @default(false) @map("auto_approve")
+  maxFixesPerDay         Int       @default(5) @map("max_fixes_per_day")
+  pollingIntervalSeconds Int       @default(300) @map("polling_interval_seconds")
+  lastPolledAt           DateTime? @map("last_polled_at")
+
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks  AgentTask[]
+  files  RepoFile[]
+  events RepoEvent[]
+
+  @@unique([userId, fullName], name: "uq_user_repo")
+  @@map("repositories")
+}
+
+model AgentTask {
+  id             String    @id @default(uuid())
+  userId         String    @map("user_id")
+  repositoryId   String?   @map("repository_id")
+  sourceEventId  String?   @unique @map("source_event_id")
+  featureRequest String    @map("feature_request") @db.Text
+  status         String    @default("pending")
+  mode           String    @default("local")
+  branchName     String?   @map("branch_name")
+  prUrl          String?   @map("pr_url")
+  resultSummary  String?   @map("result_summary") @db.Text
+  errorMessage   String?   @map("error_message") @db.Text
+  metadataJson   Json?     @map("metadata_json")
+  startedAt      DateTime? @map("started_at")
+  completedAt    DateTime? @map("completed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  repository  Repository?   @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  sourceEvent RepoEvent?    @relation(fields: [sourceEventId], references: [id], onDelete: SetNull)
+  activities  AgentActivity[]
+
+  @@map("agent_tasks")
+}
+
+model AgentActivity {
+  id        String   @id @default(uuid())
+  taskId    String   @map("task_id")
+  eventType String   @map("event_type")
+  agentId   String   @map("agent_id")
+  agentType String   @map("agent_type")
+  subtaskId String?  @map("subtask_id")
+  message   String   @default("") @db.Text
+  dataJson  Json?    @map("data_json")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  task AgentTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@map("agent_activities")
+}
+
+model RepoFile {
+  id            String    @id @default(uuid())
+  repositoryId  String    @map("repository_id")
+  filePath      String    @map("file_path")
+  contentHash   String?   @map("content_hash")
+  language      String?
+  sizeBytes     Int       @default(0) @map("size_bytes")
+  lastIndexedAt DateTime? @map("last_indexed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([repositoryId, filePath], name: "uq_repo_file")
+  @@map("repo_files")
+}
+
+// ── Daemon tables ────────────────────────────────────────────────────────────
+
+model RepoEvent {
+  id           String   @id @default(uuid())
+  repositoryId String   @map("repository_id")
+  source       String
+  eventType    String   @map("event_type")
+  title        String   @db.Text
+  externalId   String?  @map("external_id")
+  externalUrl  String?  @map("external_url")
+  payload      Json?
+  status       String   @default("new")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  repository     Repository      @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  triageDecision TriageDecision?
+  agentTask      AgentTask?
+
+  @@unique([repositoryId, source, externalId], name: "uq_repo_event_external")
+  @@map("repo_events")
+}
+
+model TriageDecision {
+  id            String   @id @default(uuid())
+  eventId       String   @unique @map("event_id")
+  decision      String
+  confidence    Float    @default(0)
+  reasoning     String   @default("") @db.Text
+  category      String?
+  estimatedSize String   @default("medium") @map("estimated_size")
+  modelUsed     String   @default("") @map("model_used")
+  latencyMs     Int      @default(0) @map("latency_ms")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  event RepoEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("triage_decisions")
+}
+
+model DaemonState {
+  id               Int       @id @default(1)
+  isRunning        Boolean   @default(false) @map("is_running")
+  startedAt        DateTime? @map("started_at")
+  lastPollAt       DateTime? @map("last_poll_at")
+  reposWatched     Int       @default(0) @map("repos_watched")
+  totalEventsToday Int       @default(0) @map("total_events_today")
+  errorMessage     String?   @map("error_message") @db.Text
+
+  @@map("daemon_state")
+}

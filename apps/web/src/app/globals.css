@@ -1,0 +1,193 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 20% 3.5%;
+    --foreground: 0 0% 93%;
+
+    --card: 240 18% 7%;
+    --card-foreground: 0 0% 93%;
+
+    --primary: 239 84% 67%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 14% 12%;
+    --secondary-foreground: 0 0% 93%;
+
+    --muted: 240 14% 14%;
+    --muted-foreground: 240 5% 55%;
+
+    --accent: 239 84% 67%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 240 14% 14%;
+    --input: 240 14% 14%;
+    --ring: 239 84% 67%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* Subtle gradient background for dashboard */
+.bg-dashboard-gradient {
+  background: linear-gradient(
+    135deg,
+    hsl(240 20% 3.5%) 0%,
+    hsl(250 25% 5%) 40%,
+    hsl(260 20% 4.5%) 100%
+  );
+}
+
+/* Scrollbar styling for mission-control aesthetic */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(240 18% 7%);
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(240 14% 20%);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(239 84% 67%);
+}
+
+/* Glow effects for active elements */
+.glow-indigo {
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.15),
+    0 0 40px rgba(99, 102, 241, 0.05);
+}
+
+.glow-green {
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.15),
+    0 0 40px rgba(34, 197, 94, 0.05);
+}
+
+.glow-amber {
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.15),
+    0 0 40px rgba(245, 158, 11, 0.05);
+}
+
+.glow-red {
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.15),
+    0 0 40px rgba(239, 68, 68, 0.05);
+}
+
+/* Celebration particles */
+@keyframes float-up {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-60px) scale(0);
+    opacity: 0;
+  }
+}
+
+.celebration-particle {
+  animation: float-up 1.5s ease-out forwards;
+}
+
+/* Smooth node transitions for ReactFlow */
+.react-flow__node {
+  transition: all 0.3s ease;
+}
+
+.react-flow__edge-path {
+  transition: stroke 0.3s ease, stroke-width 0.3s ease;
+}
+
+/* DAG node pulse glow animation */
+@keyframes dag-pulse-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.2),
+      0 0 40px rgba(99, 102, 241, 0.08);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(99, 102, 241, 0.35),
+      0 0 60px rgba(99, 102, 241, 0.15);
+  }
+}
+
+.dag-node-pulse {
+  animation: dag-pulse-glow 2s ease-in-out infinite;
+}
+
+/* Spinning border gradient for active nodes */
+@keyframes border-spin {
+  0% {
+    background: conic-gradient(
+      from 0deg,
+      transparent 0%,
+      rgba(99, 102, 241, 0.4) 25%,
+      transparent 50%
+    );
+  }
+  100% {
+    background: conic-gradient(
+      from 360deg,
+      transparent 0%,
+      rgba(99, 102, 241, 0.4) 25%,
+      transparent 50%
+    );
+  }
+}
+
+.dag-border-spin {
+  animation: border-spin 3s linear infinite;
+}
+
+/* Indeterminate progress bar animation */
+@keyframes progress-indeterminate {
+  0% {
+    width: 0%;
+    margin-left: 0%;
+  }
+  50% {
+    width: 60%;
+    margin-left: 20%;
+  }
+  100% {
+    width: 0%;
+    margin-left: 100%;
+  }
+}
+
+.dag-progress-bar {
+  animation: progress-indeterminate 2s ease-in-out infinite;
+}
+
+/* Animated edge flow for ReactFlow */
+.react-flow__edge.animated path {
+  stroke-dasharray: 8 4;
+  animation: dash-flow 1s linear infinite;
+}
+
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
