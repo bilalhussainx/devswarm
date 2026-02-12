@@ -96,6 +96,14 @@ Each node reads/writes a shared `SwarmState` (TypedDict with `Annotated[list, ad
 
 ---
 
+<img width="1906" height="1036" alt="devswarm2" src="https://github.com/user-attachments/assets/0c84ca11-df7b-4105-a2c5-367b9955f95d" />
+
+
+<img width="1900" height="1027" alt="devswarm1" src="https://github.com/user-attachments/assets/9c3f4c33-c2ca-4d94-9169-b51a65e6d7a1" />
+
+
+
+
 ## Features
 
 ### GitHub Integration (Dual Mode)
