@@ -155,6 +155,14 @@ class PlannerAgent(BaseAgent):
                 )
             )
 
+        # Drop dependencies on tasks the LLM never defined, so the DAG stays valid
+        known_ids = {st.id for st in subtasks}
+        for st in subtasks:
+            unknown = [d for d in st.dependencies if d not in known_ids]
+            if unknown:
+                logger.warning(f"[planner] {st.id}: dropping unknown dependencies {unknown}")
+                st.dependencies = [d for d in st.dependencies if d in known_ids]
+
         # Build edges from dependencies
         edges: list[tuple[str, str]] = []
         for st in subtasks:
@@ -170,7 +178,9 @@ class PlannerAgent(BaseAgent):
             created_at=now,
         )
 
-        parallel_groups = data.get("parallel_groups", [[st.id for st in subtasks]])
+        parallel_groups = self._sanitize_parallel_groups(
+            data.get("parallel_groups"), subtasks
+        )
         estimated = data.get("estimated_duration_seconds", 120)
 
         return ExecutionPlan(
@@ -178,3 +188,37 @@ class PlannerAgent(BaseAgent):
             parallel_groups=parallel_groups,
             estimated_duration_seconds=estimated,
         )
+
+    @staticmethod
+    def _sanitize_parallel_groups(
+        raw_groups: object, subtasks: list[SubTask]
+    ) -> list[list[str]]:
+        """Make sure every subtask runs exactly once.
+
+        LLMs sometimes reference task IDs that don't exist, list a task twice,
+        or forget a task entirely. A forgotten task would silently never run,
+        so missing tasks are appended as a final group.
+        """
+        known_ids = [st.id for st in subtasks]
+        known = set(known_ids)
+        seen: set[str] = set()
+        groups: list[list[str]] = []
+
+        if isinstance(raw_groups, list):
+            for group in raw_groups:
+                if not isinstance(group, list):
+                    continue
+                clean = [
+                    tid for tid in group
+                    if isinstance(tid, str) and tid in known and tid not in seen
+                ]
+                seen.update(clean)
+                if clean:
+                    groups.append(clean)
+
+        missing = [tid for tid in known_ids if tid not in seen]
+        if missing:
+            logger.warning(f"[planner] tasks missing from parallel_groups, appending: {missing}")
+            groups.append(missing)
+
+        return groups

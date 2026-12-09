@@ -89,7 +89,7 @@ def _chunk_by_boundaries(
     # Add header (imports, etc.) before first boundary
     if boundaries[0] > 0:
         header = "\n".join(lines[: boundaries[0]])
-        if len(header.strip()) >= MIN_CHUNK_SIZE:
+        if header.strip():
             chunks.append(
                 CodeChunk(
                     file_path=file_path,
@@ -111,7 +111,7 @@ def _chunk_by_boundaries(
                 file_path, chunk_content, start_offset=start
             )
             chunks.extend(sub_chunks)
-        elif len(chunk_content.strip()) >= MIN_CHUNK_SIZE:
+        elif chunk_content.strip():
             chunk_type = "class" if "class " in lines[start] else "function"
             chunks.append(
                 CodeChunk(
@@ -123,7 +123,7 @@ def _chunk_by_boundaries(
                 )
             )
 
-    return chunks
+    return _merge_small_chunks(chunks)
 
 
 def _chunk_by_lines(
@@ -136,7 +136,7 @@ def _chunk_by_lines(
     chunks: list[CodeChunk] = []
     for i in range(0, len(lines), chunk_lines):
         chunk_content = "\n".join(lines[i : i + chunk_lines])
-        if len(chunk_content.strip()) >= MIN_CHUNK_SIZE:
+        if chunk_content.strip():
             chunks.append(
                 CodeChunk(
                     file_path=file_path,
@@ -147,4 +147,28 @@ def _chunk_by_lines(
                 )
             )
 
-    return chunks
+    return _merge_small_chunks(chunks)
+
+
+def _merge_small_chunks(chunks: list[CodeChunk]) -> list[CodeChunk]:
+    """Fold chunks under MIN_CHUNK_SIZE into a neighbour instead of dropping them.
+
+    Dropping them meant short functions and small files (a 3-line config, a
+    one-line helper) never reached the vector index.
+    """
+    merged: list[CodeChunk] = []
+    for chunk in chunks:
+        prev = merged[-1] if merged else None
+        too_small = len(chunk.content.strip()) < MIN_CHUNK_SIZE
+        prev_small = prev is not None and len(prev.content.strip()) < MIN_CHUNK_SIZE
+        if prev is not None and (too_small or prev_small) and prev.end_line + 1 >= chunk.start_line:
+            merged[-1] = CodeChunk(
+                file_path=prev.file_path,
+                content=f"{prev.content}\n{chunk.content}",
+                start_line=prev.start_line,
+                end_line=chunk.end_line,
+                chunk_type=prev.chunk_type if prev.chunk_type == chunk.chunk_type else "block",
+            )
+        else:
+            merged.append(chunk)
+    return merged

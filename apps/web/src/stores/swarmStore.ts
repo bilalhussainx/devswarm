@@ -41,6 +41,9 @@ interface SwarmStore {
   _setSocket: (socket: any) => void;
 }
 
+/** Characters of live reasoning kept per agent in the dashboard. */
+export const MAX_THINKING_CHARS = 20_000;
+
 const initialState = {
   connectionStatus: "disconnected" as ConnectionStatus,
   swarmStatus: "idle" as SwarmStatus,
@@ -157,7 +160,8 @@ export const useSwarmStore = create<SwarmStore>((set, get) => ({
         _upsertAgent(updatedAgents, event.agent_id, {
           type: event.agent_type,
           status: "thinking",
-          thinkingStream: (existing?.thinkingStream ?? "") + chunk,
+          // Keep only the tail so a long run can't grow memory without bound
+          thinkingStream: ((existing?.thinkingStream ?? "") + chunk).slice(-MAX_THINKING_CHARS),
         });
         break;
       }
