@@ -5,7 +5,6 @@ Supports both local repo walk and GitHub API fetch.
 
 from __future__ import annotations
 
-import fnmatch
 import hashlib
 import os
 from pathlib import Path

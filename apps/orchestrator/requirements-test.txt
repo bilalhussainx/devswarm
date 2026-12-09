@@ -1,0 +1,13 @@
+# Minimal deps for the unit test suite (no LLM, database or vector store needed)
+pydantic>=2.5.0
+python-dotenv>=1.0.0
+langchain-core>=0.3.0
+langgraph>=0.2.0
+aiofiles>=23.2.0
+gitpython>=3.1.40
+redis>=5.0.0
+fakeredis>=2.23.0
+pytest>=8.0.0
+pytest-asyncio>=0.24.0
+pytest-cov>=5.0.0
+ruff>=0.6.0
