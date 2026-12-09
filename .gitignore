@@ -69,3 +69,5 @@ demo-repo/
 # Misc
 *.tsbuildinfo
 nul
+.coverage
+.ruff_cache/
