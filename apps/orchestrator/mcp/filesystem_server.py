@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import difflib
-import fnmatch
 import os
 import re
 from datetime import datetime, timezone

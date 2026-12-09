@@ -42,14 +42,7 @@ interface JsonBlock {
   label: string; // e.g. "Execution Plan", "Result"
 }
 
-interface ToolBlock {
-  type: "tool";
-  name: string;
-  args: string;
-  result?: string;
-}
-
-type StreamBlock = TextBlock | JsonBlock | ToolBlock;
+type StreamBlock = TextBlock | JsonBlock;
 
 function parseThinkingStream(stream: string): StreamBlock[] {
   if (!stream) return [];

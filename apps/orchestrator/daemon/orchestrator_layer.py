@@ -197,7 +197,7 @@ class OrchestratorLayer:
         }
 
         # Import swarm_graph from main (lazy to avoid circular import)
-        from main import swarm_graph, event_emitter
+        from main import event_emitter
 
         event_emitter.set_task_db_id(task.id)
 

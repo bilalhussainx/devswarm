@@ -11,11 +11,9 @@ import logging
 import re
 import uuid
 from datetime import datetime, timezone
-from typing import Any
 
 from agents.coder import CoderAgent
 from agents.event_emitter import EventEmitter
-from agents.integrator import IntegratorAgent
 from agents.planner import PlannerAgent
 from agents.reviewer import ReviewerAgent
 from agents.tester import TesterAgent
@@ -27,7 +25,6 @@ from models.task import ExecutionPlan, SubTask
 from session.context import SwarmSessionContext
 from tools import (
     get_coder_tools,
-    get_integrator_tools,
     get_planner_tools,
     get_reviewer_tools,
     get_tester_tools,
