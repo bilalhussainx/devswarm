@@ -197,7 +197,8 @@ class PlannerAgent(BaseAgent):
 
         LLMs sometimes reference task IDs that don't exist, list a task twice,
         or forget a task entirely. A forgotten task would silently never run,
-        so missing tasks are appended as a final group.
+        so missing tasks are added at the end. Groups are then shifted so that
+        every task runs after all of its dependencies.
         """
         known_ids = [st.id for st in subtasks]
         known = set(known_ids)
@@ -219,6 +220,35 @@ class PlannerAgent(BaseAgent):
         missing = [tid for tid in known_ids if tid not in seen]
         if missing:
             logger.warning(f"[planner] tasks missing from parallel_groups, appending: {missing}")
-            groups.append(missing)
 
-        return groups
+        # Proposed group index per task: the LLM's, or "after everything" if missing.
+        proposed = {tid: i for i, group in enumerate(groups) for tid in group}
+        for tid in missing:
+            proposed[tid] = len(groups)
+
+        deps = {
+            st.id: [d for d in st.dependencies if d in known and d != st.id]
+            for st in subtasks
+        }
+        final: dict[str, int] = {}
+
+        def place(tid: str, visiting: set[str]) -> int:
+            if tid in final:
+                return final[tid]
+            visiting.add(tid)
+            earliest = 0
+            for dep in deps[tid]:
+                if dep in visiting:  # dependency cycle: ignore that edge
+                    continue
+                earliest = max(earliest, place(dep, visiting) + 1)
+            visiting.discard(tid)
+            final[tid] = max(proposed[tid], earliest)
+            return final[tid]
+
+        for tid in known_ids:
+            place(tid, set())
+
+        ordered = sorted(set(final.values()))
+        return [
+            [tid for tid in known_ids if final[tid] == idx] for idx in ordered
+        ]

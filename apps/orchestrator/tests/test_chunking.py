@@ -64,3 +64,18 @@ def test_typescript_exports_are_boundaries():
     source = "\n".join(f"export function handler{i}() {{\n{fn}\n}}" for i in range(8))
     chunks = chunk_file("api.ts", source)
     assert sum(c.content.startswith("export function") for c in chunks) == 8
+
+
+def test_merging_small_chunks_never_exceeds_the_maximum_size():
+    tiny_functions = python_module(300, body_lines=0)
+    chunks = chunk_file("many.py", tiny_functions)
+    assert len(chunks) > 1
+    assert all(len(c.content) <= MAX_CHUNK_SIZE for c in chunks)
+    markdown = "\n".join("7" for _ in range(5000))
+    assert all(len(c.content) <= MAX_CHUNK_SIZE for c in chunk_file("digits.md", markdown))
+
+
+def test_a_small_import_header_does_not_relabel_the_next_function():
+    chunks = chunk_file("module.py", python_module(10))
+    assert chunks[0].content.startswith("import os")
+    assert chunks[0].chunk_type == "function"

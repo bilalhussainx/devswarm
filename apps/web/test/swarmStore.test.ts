@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MAX_THINKING_CHARS, useSwarmStore } from "@/stores/swarmStore";
+import { MAX_THINKING_CHARS, trimThinking, useSwarmStore } from "@/stores/swarmStore";
 import type { AgentEvent, TaskDAG } from "@/lib/types";
 
 function event(event_type: AgentEvent["event_type"], extra: Partial<AgentEvent> = {}): AgentEvent {
@@ -111,12 +111,22 @@ describe("agents", () => {
   });
 
   it("caps the thinking stream so long runs do not grow memory forever", () => {
-    const chunk = "x".repeat(MAX_THINKING_CHARS);
-    store().handleEvent(event("agent_thinking", { data: { chunk } }));
+    const line = "x".repeat(99) + "\n";
+    store().handleEvent(event("agent_thinking", { data: { chunk: line.repeat(MAX_THINKING_CHARS / 100) } }));
     store().handleEvent(event("agent_thinking", { data: { chunk: "END" } }));
     const stream = store().agents.get("coder-1")!.thinkingStream;
-    expect(stream).toHaveLength(MAX_THINKING_CHARS);
+    expect(stream.length).toBeLessThanOrEqual(MAX_THINKING_CHARS);
+    expect(stream.length).toBeGreaterThan(MAX_THINKING_CHARS - 200);
+    expect(stream.startsWith("x")).toBe(true);
     expect(stream.endsWith("END")).toBe(true);
+  });
+
+  it("never leaves an unmatched code fence when trimming", () => {
+    // The cut lands inside a long json block whose opening fence is lost.
+    const text = "```json\n" + '{"k": 1}\n'.repeat(3000) + "```\nThe plan is ready.\n```json\n{}\n```\n";
+    const trimmed = trimThinking(text);
+    expect((trimmed.match(/```/g) ?? []).length % 2).toBe(0);
+    expect(trimmed.startsWith("The plan is ready.")).toBe(true);
   });
 
   it("does not override a manual agent selection", () => {

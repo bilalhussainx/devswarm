@@ -1,7 +1,6 @@
 # DevSwarm
 
 [![CI](https://github.com/bilalhussainx/devswarm/actions/workflows/ci.yml/badge.svg)](https://github.com/bilalhussainx/devswarm/actions/workflows/ci.yml)
-![Tests](https://img.shields.io/badge/tests-96%20passing-brightgreen)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
 
 **A parallel AI agent swarm that actually ships software.**
@@ -221,11 +220,11 @@ The orchestrator and the dashboard are tested separately, and neither needs an A
 | Graph routing | Every branch of the LangGraph edges (plan, execute, review verdicts, test retries, human approval) and that the graph compiles | 24 |
 | Planner and reviewer agents | Real agents run end to end against a scripted fake LLM | 6 |
 | LLM output parsing | JSON extraction and repair, file-path detection, path safety | 18 |
-| Plan building | Invalid agent types, unknown or missing task IDs, broken dependencies | 7 |
-| RAG chunking | Function boundaries, line ranges, small files and short functions | 8 |
+| Plan building | Invalid agent types, unknown or missing task IDs, dependency-safe scheduling, cycles | 10 |
+| RAG chunking | Function boundaries, line ranges, small files, short functions, size cap | 10 |
 | Task queue | Per-repo locks, rate limiting and state, against an in-memory Redis | 6 |
 | Models | Pydantic validation and JSON round trips | 5 |
-| Dashboard stores | Event handling, DAG status updates, tool calls, approvals (Zustand) | 22 |
+| Dashboard stores | Event handling, DAG status updates, tool calls, approvals, stream trimming (Zustand) | 23 |
 
 ```bash
 # Orchestrator

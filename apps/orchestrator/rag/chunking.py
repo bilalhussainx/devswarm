@@ -161,13 +161,21 @@ def _merge_small_chunks(chunks: list[CodeChunk]) -> list[CodeChunk]:
         prev = merged[-1] if merged else None
         too_small = len(chunk.content.strip()) < MIN_CHUNK_SIZE
         prev_small = prev is not None and len(prev.content.strip()) < MIN_CHUNK_SIZE
-        if prev is not None and (too_small or prev_small) and prev.end_line + 1 >= chunk.start_line:
+        fits = prev is not None and len(prev.content) + len(chunk.content) + 1 <= MAX_CHUNK_SIZE
+        if (
+            prev is not None
+            and (too_small or prev_small)
+            and fits
+            and prev.end_line + 1 >= chunk.start_line
+        ):
+            # Keep the label of the substantial part ("function", "class").
+            main = chunk if (prev_small and not too_small) else prev
             merged[-1] = CodeChunk(
                 file_path=prev.file_path,
                 content=f"{prev.content}\n{chunk.content}",
                 start_line=prev.start_line,
                 end_line=chunk.end_line,
-                chunk_type=prev.chunk_type if prev.chunk_type == chunk.chunk_type else "block",
+                chunk_type=main.chunk_type,
             )
         else:
             merged.append(chunk)

@@ -44,6 +44,25 @@ interface SwarmStore {
 /** Characters of live reasoning kept per agent in the dashboard. */
 export const MAX_THINKING_CHARS = 20_000;
 
+/**
+ * Keep the last MAX_THINKING_CHARS of a reasoning stream. The cut lands on a
+ * line boundary, and if it falls inside a ``` code block the rest of that
+ * block is dropped too, so the reasoning view never sees an unmatched fence.
+ */
+export function trimThinking(text: string): string {
+  if (text.length <= MAX_THINKING_CHARS) return text;
+  let tail = text.slice(-MAX_THINKING_CHARS);
+  const firstNewline = tail.indexOf("\n");
+  if (firstNewline !== -1) tail = tail.slice(firstNewline + 1);
+  const fences = tail.match(/```/g)?.length ?? 0;
+  if (fences % 2 === 1) {
+    const close = tail.indexOf("```");
+    const lineEnd = tail.indexOf("\n", close);
+    tail = lineEnd === -1 ? "" : tail.slice(lineEnd + 1);
+  }
+  return tail;
+}
+
 const initialState = {
   connectionStatus: "disconnected" as ConnectionStatus,
   swarmStatus: "idle" as SwarmStatus,
@@ -161,7 +180,7 @@ export const useSwarmStore = create<SwarmStore>((set, get) => ({
           type: event.agent_type,
           status: "thinking",
           // Keep only the tail so a long run can't grow memory without bound
-          thinkingStream: ((existing?.thinkingStream ?? "") + chunk).slice(-MAX_THINKING_CHARS),
+          thinkingStream: trimThinking((existing?.thinkingStream ?? "") + chunk),
         });
         break;
       }

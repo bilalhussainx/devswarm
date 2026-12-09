@@ -63,3 +63,27 @@ def test_empty_plan():
     plan = build({})
     assert plan.dag.subtasks == []
     assert plan.parallel_groups == []
+
+
+def test_missing_task_is_scheduled_before_tasks_that_depend_on_it():
+    plan = build({
+        "subtasks": [subtask("t1"), subtask("t2", dependencies=["t1"])],
+        "parallel_groups": [["t2"]],
+    })
+    assert plan.parallel_groups == [["t1"], ["t2"]]
+
+
+def test_groups_that_break_dependencies_are_shifted():
+    plan = build({
+        "subtasks": [subtask("t1"), subtask("t2", dependencies=["t1"]), subtask("t3")],
+        "parallel_groups": [["t1", "t2", "t3"]],
+    })
+    assert plan.parallel_groups == [["t1", "t3"], ["t2"]]
+
+
+def test_dependency_cycles_do_not_hang():
+    plan = build({
+        "subtasks": [subtask("t1", dependencies=["t2"]), subtask("t2", dependencies=["t1"])],
+        "parallel_groups": [["t1", "t2"]],
+    })
+    assert sorted(t for g in plan.parallel_groups for t in g) == ["t1", "t2"]
