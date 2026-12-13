@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  orchestrator:
+    name: Orchestrator (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: apps/orchestrator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: apps/orchestrator/requirements-test.txt
+      - run: pip install -r requirements-test.txt
+      - name: Lint
+        run: ruff check .
+      - name: Test
+        run: pytest --cov --cov-report=term-missing:skip-covered
+
+  web:
+    name: Web dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - run: npx prisma generate
+      - name: Lint
+        run: npx next lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm run test:coverage
+      - name: Build
+        run: npx next build

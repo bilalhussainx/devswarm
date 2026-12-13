@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import base64
 import fnmatch
-import hashlib
 import re
 import time
 from typing import Any

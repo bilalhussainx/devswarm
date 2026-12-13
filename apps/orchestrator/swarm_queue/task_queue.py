@@ -8,9 +8,7 @@ for every status check.
 from __future__ import annotations
 
 import json
-import time
 
-import redis.asyncio as aioredis
 
 from swarm_queue.redis_client import get_redis
 
@@ -61,7 +59,10 @@ class SwarmTaskQueue:
         redis = await get_redis()
         key = f"{_RATE_LIMIT_PREFIX}{user_id}"
         count = await redis.incr(key)
-        if count == 1:
+        # Set the window on the first hit, and repair a key that lost its TTL
+        # (e.g. a crash between INCR and EXPIRE), which would otherwise rate
+        # limit the user forever.
+        if count == 1 or await redis.ttl(key) == -1:
             await redis.expire(key, _RATE_LIMIT_WINDOW)
         return count <= max_per_minute
 

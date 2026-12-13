@@ -1,5 +1,8 @@
 # DevSwarm
 
+[![CI](https://github.com/bilalhussainx/devswarm/actions/workflows/ci.yml/badge.svg)](https://github.com/bilalhussainx/devswarm/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776ab)
+
 **A parallel AI agent swarm that actually ships software.**
 
 DevSwarm orchestrates multiple AI agents working in parallel to analyze a codebase, plan changes, write code, review quality, run tests, and create pull requests — all visible in a real-time mission-control dashboard.
@@ -207,6 +210,35 @@ npm run dev:server   # http://localhost:8000
 4. Type a feature request and watch the swarm work
 
 ---
+
+## Tests
+
+The orchestrator and the dashboard are tested separately, and neither needs an API key, database or Redis server.
+
+| Area | What is tested | Tests |
+| --- | --- | --- |
+| Graph routing | Every branch of the LangGraph edges (plan, execute, review verdicts, test retries, human approval) and that the graph compiles | 24 |
+| Planner and reviewer agents | Real agents run end to end against a scripted fake LLM | 6 |
+| LLM output parsing | JSON extraction and repair, file-path detection, path safety | 18 |
+| Plan building | Invalid agent types, unknown or missing task IDs, dependency-safe scheduling, cycles | 10 |
+| RAG chunking | Function boundaries, line ranges, small files, short functions, size cap | 10 |
+| Task queue | Per-repo locks, rate limiting and state, against an in-memory Redis | 6 |
+| Models | Pydantic validation and JSON round trips | 5 |
+| Dashboard stores | Event handling, DAG status updates, tool calls, approvals, stream trimming (Zustand) | 23 |
+
+```bash
+# Orchestrator
+cd apps/orchestrator
+pip install -r requirements-test.txt
+ruff check . && pytest --cov
+
+# Dashboard
+npm ci
+cd apps/web && npx prisma generate
+npm run typecheck && npm test
+```
+
+CI runs both suites on every push and pull request: the orchestrator on Python 3.11 and 3.12, and the dashboard with lint, typecheck, tests and a production build.
 
 ## How It Works
 

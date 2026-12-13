@@ -284,11 +284,27 @@ class BaseAgent(abc.ABC):
                             file_path = candidate
 
             if file_path and content.strip():
-                # Normalize path (remove leading ./ or /)
-                file_path = file_path.lstrip("./").lstrip("/")
-                results.append({"path": file_path, "content": content.rstrip()})
+                file_path = BaseAgent._normalize_relative_path(file_path)
+                if file_path:
+                    results.append({"path": file_path, "content": content.rstrip()})
 
         return results
+
+    @staticmethod
+    def _normalize_relative_path(path: str) -> str | None:
+        """Turn an LLM-written path into a safe repo-relative path.
+
+        Removes a leading "./" or "/" but keeps dotfiles intact
+        (".github/workflows/ci.yml" stays as is). Returns None for paths that
+        try to leave the repo with "..".
+        """
+        path = path.replace("\\", "/").strip()
+        while path.startswith("./"):
+            path = path[2:]
+        path = path.lstrip("/")
+        if not path or ".." in path.split("/"):
+            return None
+        return path
 
     # ── LLM agentic loop ───────────────────────────────────────────────
 
