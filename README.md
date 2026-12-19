@@ -147,7 +147,7 @@ Reads files from the target repo with a priority system (CSS/TSX/JSX first) and 
 ### 1. Clone & Configure
 
 ```bash
-git clone <repo-url> devswarm
+git clone https://github.com/bilalhussainx/devswarm.git
 cd devswarm
 cp .env.example .env
 ```
@@ -379,3 +379,7 @@ A single `"swarm_event"` Socket.IO channel carries all `AgentEvent` messages fro
 ---
 
 Built with Claude by Anthropic.
+
+## Author
+
+Bilal Hussain, full-stack and AI engineer, Toronto. [bilalhussain.dev](https://bilalhussain.dev) | [Upwork](https://www.upwork.com/freelancers/~014bd51899f5fff4db)
