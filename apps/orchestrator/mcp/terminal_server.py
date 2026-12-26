@@ -1,20 +1,35 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shlex
+import shutil
 import time
 from pathlib import Path
 
 
 class TerminalServer:
-    """Sandboxed command execution scoped to a target repository."""
+    """Allowlisted command execution, started in a target repository.
+
+    Commands run without a shell, one at a time, so the allowlist applies to
+    everything that is started here. This is a guardrail, not a sandbox: allowed
+    programs such as python, node and npm can still run any code. Use a container
+    for repositories or prompts you don't trust.
+    """
 
     ALLOWED_COMMANDS = {
         "npm", "npx", "node", "git", "cat", "ls", "find", "grep", "echo",
         "mkdir", "cp", "mv", "python", "python3", "pytest", "jest", "tsc",
-        "eslint", "prettier", "dir", "type",  # Windows equivalents
+        "eslint", "prettier",
     }
+
+    # Characters that make up shell operators such as ;  &&  |  >  and (
+    SHELL_OPERATORS = frozenset("();<>|&")
+
+    # Windows runs .cmd and .bat files (npm, npx) through cmd.exe, which would
+    # interpret these inside an argument.
+    CMD_SPECIAL = frozenset('&|<>^%!"\r\n')
 
     BLOCKED_PATTERNS = [
         r"\brm\s+-rf\s+/",     # rm -rf /
@@ -40,8 +55,8 @@ class TerminalServer:
 
     # ── Security checks ─────────────────────────────────────────────────
 
-    def _validate_command(self, command: str) -> None:
-        """Ensure the command uses only whitelisted programs."""
+    def _validate_command(self, command: str) -> list[str]:
+        """Return the command as an argument list, or raise if it isn't allowed."""
         # Check blocked patterns first
         for pattern in self.BLOCKED_PATTERNS:
             if re.search(pattern, command):
@@ -49,16 +64,23 @@ class TerminalServer:
                     f"Command blocked by security policy: matches '{pattern}'"
                 )
 
-        # Extract the base command (first token)
-        try:
-            tokens = shlex.split(command)
-        except ValueError:
-            tokens = command.split()
-
+        tokens = self._tokenize(command)
         if not tokens:
             raise ValueError("Empty command")
 
-        base_cmd = Path(tokens[0]).name.lower()
+        if any(set(token) <= self.SHELL_OPERATORS for token in tokens if token):
+            raise PermissionError(
+                "Shell operators (; && | > and similar) are not supported. "
+                "Run one command at a time and use cwd to change directory."
+            )
+
+        # A path could point at a file that only borrows an allowed name
+        base_cmd = tokens[0].lower()
+        if "/" in base_cmd or "\\" in base_cmd:
+            raise PermissionError(
+                f"Use a command name, not a path: '{tokens[0]}'"
+            )
+
         # Strip .exe/.cmd suffix on Windows
         for suffix in (".exe", ".cmd", ".bat"):
             if base_cmd.endswith(suffix):
@@ -69,13 +91,37 @@ class TerminalServer:
                 f"Command '{base_cmd}' is not in the allowed list. "
                 f"Allowed: {', '.join(sorted(self.ALLOWED_COMMANDS))}"
             )
+        return tokens
+
+    @staticmethod
+    def _tokenize(command: str) -> list[str]:
+        """Split like a shell would, with unquoted operators as separate tokens."""
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        if os.name == "nt":
+            lexer.escape = ""  # keep backslashes in Windows paths
+        return list(lexer)
+
+    def _resolve_program(self, args: list[str]) -> list[str]:
+        """Find the program on PATH, which also finds npm.cmd on Windows."""
+        program = shutil.which(args[0])
+        if program is None:
+            raise ValueError(f"Command '{args[0]}' is not installed")
+        if program.lower().endswith((".cmd", ".bat")) and any(
+            self.CMD_SPECIAL & set(arg) for arg in args[1:]
+        ):
+            raise PermissionError(
+                f"Arguments to '{args[0]}' contain characters that cmd.exe would interpret"
+            )
+        return [program, *args[1:]]
 
     def _resolve_cwd(self, cwd: str | None) -> str:
         """Resolve working directory, ensuring it stays within repo."""
         if cwd is None:
             return str(self._root)
         resolved = (self._root / cwd).resolve()
-        if not str(resolved).startswith(str(self._root)):
+        if not resolved.is_relative_to(self._root):
             raise PermissionError(
                 f"Working directory '{cwd}' resolves outside the target repo"
             )
@@ -89,17 +135,17 @@ class TerminalServer:
         cwd: str | None = None,
         timeout: int = 30,
     ) -> dict:
-        """Execute a shell command in the target repo.
+        """Execute one command in the target repo, without a shell.
 
         Returns {stdout, stderr, exit_code, duration_ms}.
         """
-        self._validate_command(command)
+        args = self._resolve_program(self._validate_command(command))
         work_dir = self._resolve_cwd(cwd)
 
         start = time.monotonic()
         try:
-            proc = await asyncio.create_subprocess_shell(
-                command,
+            proc = await asyncio.create_subprocess_exec(
+                *args,
                 cwd=work_dir,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,

@@ -34,7 +34,7 @@ class FilesystemServer:
     def _safe_path(self, relative: str) -> Path:
         """Resolve a relative path and ensure it stays within the repo root."""
         resolved = (self._root / relative).resolve()
-        if not str(resolved).startswith(str(self._root)):
+        if not resolved.is_relative_to(self._root):
             raise PermissionError(
                 f"Path traversal blocked: '{relative}' resolves outside the target repo"
             )
