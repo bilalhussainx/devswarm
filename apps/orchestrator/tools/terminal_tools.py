@@ -19,13 +19,14 @@ def _get_server() -> TerminalServer:
 
 @tool
 async def run_command(command: str, cwd: str | None = None, timeout: int = 30) -> str:
-    """Execute a shell command in the project directory.
+    """Run one command in the project directory.
 
-    Only whitelisted commands are allowed (npm, node, git, python, pytest, etc.).
-    Dangerous commands like rm -rf /, sudo, curl, wget are blocked.
+    Only allowlisted commands work (npm, node, git, python, pytest, etc.).
+    There is no shell: don't use ;, &&, pipes or redirects. Use cwd to change
+    directory. stdout and stderr are both returned.
 
     Args:
-        command: The shell command to run (e.g. "npm run build", "python -m pytest")
+        command: The command to run (e.g. "npm run build", "python -m pytest")
         cwd: Working directory relative to project root (default: project root)
         timeout: Max seconds to wait (default 30)
     """

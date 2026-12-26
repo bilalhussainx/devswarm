@@ -224,6 +224,7 @@ The orchestrator and the dashboard are tested separately, and neither needs an A
 | RAG chunking | Function boundaries, line ranges, small files, short functions, size cap | 10 |
 | Task queue | Per-repo locks, rate limiting and state, against an in-memory Redis | 6 |
 | Models | Pydantic validation and JSON round trips | 5 |
+| Command and path limits | Shell operators, program allowlist, Windows batch files, working directory and file paths | 22 |
 | Dashboard stores | Event handling, DAG status updates, tool calls, approvals, stream trimming (Zustand) | 23 |
 
 ```bash
@@ -355,7 +356,7 @@ All agents inherit from `BaseAgent`, which provides:
 | Server | Capabilities |
 |---|---|
 | **FilesystemServer** | Read/write files, directory listing, regex search. Path-validated against target repo. |
-| **TerminalServer** | Whitelisted command execution (npm, git, python). Blocks dangerous commands. |
+| **TerminalServer** | Runs one allowlisted command at a time (npm, git, python) without a shell. A guardrail, not a sandbox: use a container for untrusted code. |
 | **GitServer** | Branch creation, staging, commits, diffs, log via GitPython. |
 | **GitHubAPIServer** | Read/write files (auto-commit), branch creation, PR creation via GitHub REST API. |
 
